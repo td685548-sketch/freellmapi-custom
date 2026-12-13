@@ -34,6 +34,7 @@ import { telegramAlertSettingsRouter } from './notifications/router.js';
 import { startTelegramBotPoller } from './notifications/telegram-bot.js';
 import { auditMiddleware } from '../services/audit-log.js';
 import { auditLogRouter } from '../routes/audit-log.js';
+import { maintenanceRouter } from './maintenance/router.js';
 import { playgroundAttribution } from './playground-attribution.js';
 import { guestAccessMiddleware } from '../services/guest-access.js';
 import { guestAccessAdminRouter, guestInfoRouter } from '../routes/guest-access.js';
@@ -336,6 +337,9 @@ export function registerCustomRoutes(app: Express): void {
   app.use('/api/auth', externalAuthRouter, customAuthRouter);
   app.use('/api/invites', requireAuth, requireActionPermission('manage_invites'), invitesRouter);
   app.use('/api/audit', requireAuth, requireActionPermission('view_logs'), auditLogRouter);
+  // Database size, log row counts and the retention knobs in effect — the
+  // read side of services/request-retention.ts, which otherwise runs unobserved.
+  app.use('/api/maintenance', requireAuth, requireActionPermission('manage_settings'), maintenanceRouter);
   app.use('/api/admin/guest-access', requireAuth, requireActionPermission('manage_users'), guestAccessAdminRouter);
   app.use('/api/admin/users', requireAuth, requireActionPermission('manage_users'), adminUsersRouter, adminUserAnalyticsRouter, adminUserQuotaRouter, adminUserRequestsRouter);
   app.use('/api/admin/registration-requests', requireAuth, requireActionPermission('manage_requests'), adminRegistrationRequestsRouter);
