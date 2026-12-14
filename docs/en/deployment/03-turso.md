@@ -39,15 +39,18 @@ the server otherwise reads `.env`. Do not commit the private trial file.
 ```sh
 npm run build:server
 # With the variables above loaded, or FREEAPI_ENV_PATH set:
-npx tsx server/src/scripts/turso-smoke.ts --disposable
+npm run db:migration:up -w server
 ```
 
-The smoke script refuses databases with existing users. It initializes the
-schema, creates temporary account/session/invite/API-key records, checks
-rollback and persistence after reconnect, checks HTTP health/login/key/model
-routes, reports query latency, then removes
-its test records. It leaves the normal initialized schema/catalog in place.
-Use only the dedicated trial database. Do not run two instances against it.
+The migration CLI connects through the same driver and exits non-zero when a
+migration fails, which is the failure mode that blocks a Render rollout. It
+leaves the initialized schema and catalog in place. Then boot the server against
+the same trial database and check `/livez`, `/readyz` and one dashboard read
+(`/api/models`).
+
+Use only the dedicated trial database, and do not run two instances against it:
+every query is a blocking network round trip, so a second writer makes the
+latency numbers meaningless.
 
 The empty trial correctly returns HTTP 503 from `/readyz` with
 `no_upstreams_configured` until you configure a provider. `/livez` and

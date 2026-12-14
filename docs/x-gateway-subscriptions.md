@@ -93,31 +93,34 @@ media/embedding APIs. Use a provider that explicitly supports those capabilities
 
 ## Verification
 
-Run HTTP fixtures without live secrets:
+The HTTP fixtures and the gateway smoke script that used to cover this surface
+were removed in the custom test cleanup (`e02a6326`), so verify against a
+deployed instance. After importing/authorizing each live account,
+select an eligible model in the account test: the subscription health check
+performs a small real inference.
 
-```sh
-npm run test -w server -- --run src/__tests__/custom/provider-execution.test.ts src/__tests__/custom/gateway-review-regressions.test.ts
-```
-
-After importing/authorizing each live account, select an eligible model in the
-account test. The subscription health check performs a small real inference.
-Then run the public gateway smoke once for each provider, using its exact model
+Then exercise the public gateway once for each provider, using its exact model
 ID from `/thruline/v1/models`:
 
 ```sh
 export GATEWAY_URL=https://YOUR-SERVICE.onrender.com
 read -rs X_GATEWAY_API_KEY; export X_GATEWAY_API_KEY; echo
+curl -fsS "$GATEWAY_URL/livez"
+curl -fsS -H "Authorization: Bearer $X_GATEWAY_API_KEY" \
+  "$GATEWAY_URL/thruline/v1/models" | head -c 400; echo
 export X_GATEWAY_MODEL=codex/YOUR-ELIGIBLE-MODEL
-export X_GATEWAY_TOOL=codex
-node scripts/x-gateway-smoke.mjs
+curl -fsS -H "Authorization: Bearer $X_GATEWAY_API_KEY" \
+  -H 'content-type: application/json' \
+  -d "{\"model\":\"$X_GATEWAY_MODEL\",\"messages\":[{\"role\":\"user\",\"content\":\"reply with ok\"}]}" \
+  "$GATEWAY_URL/thruline/v1/chat/completions"
 ```
 
 Repeat with `claude/MODEL`, `gemini-cli/MODEL`, and `kiro/MODEL` and the appropriate
 client protocol (`claude`, `gemini`, or `cursor`). Expected: health and completed
-inference HTTP 200; the script prints no credentials or generated content.
+inference HTTP 200.
 Check streaming/tool calls in the intended coding client too. Restart/redeploy
 and repeat to verify durable storage and future refresh with the same encryption
-key. A fixture pass is not live-provider verification.
+key. A manual pass is not a substitute for the removed fixture coverage.
 
 PXPIPE now retains Unicode history as text because its built-in font is ASCII.
 All protocol adapters receive canonical `ChatMessage` image blocks from savers;

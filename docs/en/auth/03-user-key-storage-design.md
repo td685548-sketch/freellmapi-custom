@@ -231,7 +231,7 @@ The member UI provides **My provider keys** and **My gateway keys** as separate 
 
 ## 9. Integration boundaries and upstream compatibility
 
-Implement new logic in dedicated services, middleware and routers, with narrow hooks into existing entry points. Suggested modules:
+Implement new logic in dedicated services, middleware and routers, with narrow hooks into existing entry points. The design proposes these modules; none of them exists yet:
 
 - `server/src/services/user-provider-keys.ts`: owner-scoped CRUD and lifecycle.
 - `server/src/services/user-key-envelopes.ts`: AEAD, AAD, DEK wrapping and key-version resolution.
