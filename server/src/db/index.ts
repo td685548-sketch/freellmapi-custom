@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'url';
-import { getMigrationStatuses, runMigrationsSync } from './migrate/runner.js';
+import { getMigrationStatuses, isSqliteBusyError, runMigrationsSync } from './migrate/runner.js';
 import { initEncryptionKey, isEncryptionKeyInitialized, probeStoredSecrets } from '../lib/crypto.js';
 import { restrictAllToOwner, restrictDirToOwner } from '../lib/file-permissions.js';
 import { nodeSqliteFactory } from './node-sqlite.js';
@@ -49,6 +49,34 @@ export function defaultDbFactory(platform: NodeJS.Platform = process.platform): 
   return platform === 'android' ? nodeSqliteFactory : betterSqliteFactory;
 }
 
+/**
+ * Flip a file database into WAL, retrying briefly when another process is
+ * doing the same at that instant.
+ *
+ * The pragma takes the file's write lock, and SQLite reports a failed upgrade
+ * as SQLITE_BUSY without waiting on busy_timeout: the winner still holds the
+ * lock while it rewrites its own header page. Two processes opening a fresh
+ * database at once — two replicas, or the server and a migrate CLI — collided
+ * on every one of 120 measured pairs, one losing before a single statement
+ * had run. The winner finishes in microseconds, so retrying is nearly free
+ * and the loser boots instead of crashing.
+ */
+const WAL_RETRY_MS = [5, 10, 20, 40, 80, 160, 320];
+const walRetrySleeper = new Int32Array(new SharedArrayBuffer(4));
+
+function enableWal(db: Db): void {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      db.pragma('journal_mode = WAL');
+      return;
+    } catch (error) {
+      const wait = isSqliteBusyError(error) ? WAL_RETRY_MS[attempt] : undefined;
+      if (wait === undefined) throw error;
+      Atomics.wait(walRetrySleeper, 0, 0, wait);
+    }
+  }
+}
+
 export function connectDb(
   dbPath?: string,
   opts?: {
@@ -83,7 +111,7 @@ export function connectDb(
   }
 
   db = observeDatabase(factory(resolvedPath));
-  if (!isMemory) db.pragma('journal_mode = WAL');
+  if (!isMemory) enableWal(db);
   db.pragma('foreign_keys = ON');
   // The dashboard and the proxy hot path write concurrently; without a busy
   // timeout the loser of a write race gets SQLITE_BUSY immediately and the

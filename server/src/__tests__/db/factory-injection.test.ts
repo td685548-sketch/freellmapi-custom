@@ -34,4 +34,33 @@ describe('connectDb — factory injection', () => {
     // ensureDir: false skips mkdirSync so the fake path never hits the filesystem.
     expect(() => connectDb('/definitely/does/not/exist/db.sqlite', { factory, ensureDir: false })).not.toThrow();
   });
+
+  it('retries the WAL flip when another boot holds the lock', () => {
+    const stub = makeStubDb();
+    const busy = Object.assign(new Error('database is locked'), { code: 'SQLITE_BUSY' });
+    let walAttempts = 0;
+    stub.pragma = vi.fn((source: string) => {
+      if (source !== 'journal_mode = WAL') return undefined;
+      walAttempts += 1;
+      if (walAttempts === 1) throw busy;
+      return 'wal';
+    }) as Db['pragma'];
+
+    // Two processes booting on the same fresh database race here, and SQLite
+    // reports the failed lock upgrade as SQLITE_BUSY without waiting on
+    // busy_timeout: the boot must retry instead of crashing.
+    expect(() => connectDb('/fake/racing.db', { factory: () => stub, ensureDir: false })).not.toThrow();
+    expect(walAttempts).toBe(2);
+  });
+
+  it('still fails boot when the WAL flip fails for a non-lock reason', () => {
+    const stub = makeStubDb();
+    stub.pragma = vi.fn((source: string) => {
+      if (source === 'journal_mode = WAL') throw new Error('disk I/O error');
+      return undefined;
+    }) as Db['pragma'];
+
+    expect(() => connectDb('/fake/broken.db', { factory: () => stub, ensureDir: false })).toThrow('disk I/O error');
+    expect(stub.pragma).toHaveBeenCalledTimes(1);
+  });
 });

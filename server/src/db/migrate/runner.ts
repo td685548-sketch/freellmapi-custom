@@ -289,7 +289,7 @@ function sleepAsync(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-function isMigrationBusyError(error: unknown): boolean {
+export function isSqliteBusyError(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   const code = (error as Error & { code?: unknown }).code;
   return code === 'SQLITE_BUSY' || /\bSQLITE_BUSY\b|database is locked/i.test(error.message);
@@ -299,7 +299,7 @@ function isMigrationBusyError(error: unknown): boolean {
  * error is not a lock contention (a genuinely broken migration must still
  * fail boot loudly) or the retry budget is spent. */
 function lockRetryDelay(error: unknown, attempt: number): number | undefined {
-  if (!isMigrationBusyError(error)) return undefined;
+  if (!isSqliteBusyError(error)) return undefined;
   return MIGRATION_LOCK_RETRY_MS[attempt];
 }
 
