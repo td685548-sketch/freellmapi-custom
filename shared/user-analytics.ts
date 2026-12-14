@@ -13,7 +13,7 @@ export interface UserAnalyticsTotals {
 }
 
 export interface UserAnalyticsDay {
-  /** UTC calendar day, YYYY-MM-DD. Days without traffic are present with zeros. */
+  /** Calendar day YYYY-MM-DD in the analytics zone (ANALYTICS_TIMEZONE, else the host zone). Days without traffic are present with zeros. */
   date: string
   requests: number
   errors: number
