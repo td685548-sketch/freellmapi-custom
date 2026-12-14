@@ -41,6 +41,7 @@ import { guestTrialRouter } from '../routes/guest-trial.js';
 import { adminUserQuotaRouter, profileQuotaRouter, selfQuotaRouter } from '../routes/usage-quota.js';
 import { withRoutingSettingsScope } from '../db/routing-settings-scope.js';
 import { providerTiersRouter } from '../routes/provider-tiers.js';
+import { performanceRouter } from './performance/router.js';
 import { requireActionPermission } from './permission-actions.js';
 import { guardKeyAddition } from './key-addition-guard.js';
 import { cachePreferencesRouter } from '../routes/cache-preferences.js';
@@ -311,6 +312,8 @@ export function registerCustomRoutes(app: Express): void {
 
   // The /api/analytics gate above enforces auth + view_logs for this mount too.
   app.use('/api/analytics/provider-tiers', providerTiersRouter);
+  // Route timings collected by custom/performance/metrics.ts (CUSTOM_PERF_METRICS=1).
+  app.use('/api/analytics', performanceRouter);
 
   // X Gateway (9Router integration): admin-only OpenAI-compatible surface at /thruline/v1.
   // Mounted after the personal-key gate so auth is already resolved.
