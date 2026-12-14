@@ -9,7 +9,7 @@
 
 | Remote Name | Repository URL | Purpose |
 | :--- | :--- | :--- |
-| **`origin`** | `https://github.com/emyeutruongem/freellmapi-custom.git` | **Main Workspace**: Where custom features, invite-system, and extensions live. All feature commits are pushed here. |
+| **`origin`** | `https://github.com/td685548-sketch/freellmapi-custom.git` | **Main Workspace**: Where custom features, invite-system, and extensions live. All feature commits are pushed here. |
 | **`upstream`** | `https://github.com/tashfeenahmed/freellmapi.git` | **Original Source**: The official FreeLLMAPI repository. Used strictly as a read-only source for pulling updates and bug fixes. |
 
 ---
@@ -70,6 +70,20 @@ Due to Rule 1 and Rule 2, merge conflicts should be rare. If a conflict occurs o
 ```powershell
 git push origin main
 ```
+
+### Step 5: Advance `.upstream-base` (MANDATORY after a manual sync)
+The daily `Upstream sync` workflow diffs `.upstream-base` against `upstream/main`.
+If a manual merge lands upstream commits without rewriting `.upstream-base`, every
+later run re-proposes work that is already on `main`, the patch can never apply,
+and the drift looks like a clean "up to date" state:
+
+```powershell
+# The upstream tip you just merged (e.g. the second parent of the merge commit):
+git rev-parse <upstream-sha> > .upstream-base
+git commit -am "chore(upstream): advance base to <short-sha>"
+```
+
+Verify the recorded sha really was merged: `git merge-base --is-ancestor <sha> main`.
 
 ---
 
