@@ -1,8 +1,6 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { createRequire } from 'node:module';
-import { pathToFileURL } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import Database from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -13,6 +11,14 @@ const tempDirs: string[] = [];
 // Fixed dev key so the two worker boots do not race on the auto-generated
 // .encryption-key file (the legacy baseline migration initialises it).
 const TEST_ENCRYPTION_KEY = '0123456789abcdef'.repeat(4);
+// A worker thread can only load a `.ts` entry when the runtime strips types
+// itself (Node >= 22.18: 'strip' | 'transform'). tsx cannot stand in for it:
+// its loader refuses to install inside a worker thread ("tsx must be loaded
+// with --import instead of --loader"), and on Node 20 the entry dies with
+// "Unknown file extension .ts". So the thread-based half of this suite is
+// skipped there instead of failing every Node 20 CI leg; the in-process test
+// above still covers the lock on every runtime.
+const NATIVE_TYPE_STRIPPING = Boolean((process.features as { typescript?: unknown }).typescript);
 
 afterEach(() => {
   for (const dir of tempDirs.splice(0)) {
@@ -59,7 +65,7 @@ describe('migration runner concurrent boot', () => {
     }
   });
 
-  it('two simultaneous sync boots apply the full default set exactly once', async () => {
+  it.skipIf(!NATIVE_TYPE_STRIPPING)('two simultaneous sync boots apply the full default set exactly once', async () => {
     const dbPath = createDbFile();
     const results = await Promise.all([runBootWorker(dbPath), runBootWorker(dbPath)]);
     expect(results).toEqual([{ ok: true }, { ok: true }]);
@@ -78,26 +84,11 @@ function runBootWorker(dbPath: string): Promise<{ ok: boolean; message?: string 
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./concurrent-boot-worker.ts', import.meta.url), {
       workerData: { dbPath, encryptionKey: TEST_ENCRYPTION_KEY },
-      // A raw worker thread can only load the `.ts` entry file when the
-      // runtime strips types natively (Node >= 22.18 / 24); Node 20 has no
-      // type stripping at all, so the entry fails there with
-      // "Unknown file extension .ts" — and the resolve hook below cannot
-      // help, because it only remaps `.js` -> `.ts` specifiers, it does
-      // not teach node to parse TypeScript. That is why this test passed
-      // on PR CI (Node 22 only) and locally (Node 24) but failed on every
-      // Node 20 main-CI leg. Load tsx (a server devDependency, installed
-      // wherever tests run) first so the worker can import TypeScript on
-      // every supported Node version. Resolved from this file's location,
-      // not the CWD, so it works no matter where vitest was launched from.
-      // Raw node cannot resolve the server's `.js` import specifiers to
-      // their `.ts` sources; the register module installs the resolve hook
-      // before the worker's entry module loads.
-      execArgv: [
-        '--import',
-        pathToFileURL(createRequire(import.meta.url).resolve('tsx')).href,
-        '--import',
-        new URL('./concurrent-boot-register.mjs', import.meta.url).href,
-      ],
+      // Raw node cannot map the server's `.js` import specifiers to their
+      // `.ts` sources; the register module installs that resolve hook before
+      // the worker's entry loads. Type stripping itself comes from the
+      // runtime (see NATIVE_TYPE_STRIPPING above).
+      execArgv: ['--import', new URL('./concurrent-boot-register.mjs', import.meta.url).href],
     });
     let settled = false;
     worker.once('message', (result: { ok: boolean; message?: string }) => {
