@@ -87,7 +87,7 @@
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `SERVER_LOGS_RETENTION_DAYS` | `7` | 超过这么多天的行会被每日维护任务删除（见 `server/src/jobs/prune-logs.ts`）。 |
+| `SERVER_LOGS_RETENTION_DAYS` | `7` | 超过这么多天的行会被每日维护任务删除（见 `server/src/services/request-retention.ts`）。 |
 | `SERVER_LOGS_MAX_ROWS` | `50000` | `server_logs` 表的硬上限。超限时下一次插入会删最旧的行。 |
 
 两者启动时读取；改它们要重启。

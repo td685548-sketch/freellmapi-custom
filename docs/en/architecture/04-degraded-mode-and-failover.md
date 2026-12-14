@@ -331,15 +331,16 @@ request → /v1/chat/completions
 
 ```
 request → /v1/chat/completions
-  ├─ [BEFORE routing] Idempotency lookup  (proxy.ts:1796-1838)
+  ├─ response cache lookup (content-keyed; cache hit returns here)
+  ├─ [BEFORE routing] Idempotency lookup  (chat-completions.ts:753-789)
   │   ├─ hit + fingerprint matches  → replay 200 with X-Routed-Via: idempotency (zero cost, no routing)
   │   ├─ hit + fingerprint differs → 409 idempotency_key_conflict (fail fast, no provider hit)
-  │   └─ miss / streaming / no key → continue to cache → runFallbackLoop() → provider
+  │   └─ miss / streaming / no key → continue → runFallbackLoop() → provider
   └─ [AFTER success, non-stream only] Persist response if finish_reason !== 'length'
-      └─ storeIdempotencyResult(keyHash, fingerprint, 200, body)  (proxy.ts:2644-2656)
+      └─ storeIdempotencyResult(keyHash, fingerprint, 200, body)  (chat-completions.ts:1640-1652)
 ```
 
-The lookup happens **before** response-cache lookup (the cache is keyed by request content; idempotency is caller-scoped per key hash) and **before** `newFallbackState()` — a replay never enters the fallback loop, never touches `routeRequest`, and never consumes a quota lease.
+The lookup happens **after** the response-cache lookup (the cache is keyed by request content; idempotency is caller-scoped per key hash) and **before** `newFallbackState()` ([`chat-completions.ts:867`](../../../server/src/routes/chat-completions.ts#L867)) — a replay never enters the fallback loop, never touches `routeRequest`, and never consumes a quota lease.
 
 ### What is stored / replayed
 

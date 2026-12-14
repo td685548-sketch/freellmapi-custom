@@ -2,12 +2,12 @@
 
 The AI Platform adds six optional capabilities ("pillars") to the existing
 inference endpoints. Every pillar is off by default. With all of them off the
-gateway behaves as before: no request or response field changes, and the
-added processing on the hot path measures about 0.1% of a request
-(`server/src/__tests__/custom/ai-platform/overhead-bench.test.ts`).
+gateway behaves as before: no request or response field changes, and each
+pillar hook returns before doing any work.
 
-Specification and design: [`specs/018-ai-platform-upgrade/`](../specs/018-ai-platform-upgrade/).
-Request and response contract: [`contracts/inference-surface.md`](../specs/018-ai-platform-upgrade/contracts/inference-surface.md).
+Source of truth: [`server/src/custom/ai-platform/pipeline.ts`](../server/src/custom/ai-platform/pipeline.ts)
+holds the request order and the per-pillar guards; `shared/ai-platform*.ts`
+holds the limits listed below.
 
 ## Where it applies
 
@@ -34,8 +34,7 @@ affected. The CLI and desktop app need no changes.
 
 ## Processing order
 
-The order is fixed. `server/src/__tests__/custom/ai-platform/all-pillars.test.ts`
-checks it with every pillar on.
+The order is fixed by `server/src/custom/ai-platform/pipeline.ts`.
 
 ```text
  1. authentication, model restrictions, rate limits        (existing)
@@ -120,5 +119,5 @@ on. A scope whose last indexing job failed is retried after 30 minutes.
 
 All pillars sit under the `manage_ai_platform` permission group, with
 separate view, edit and publish permissions per pillar. A single-user
-deployment's owner has every permission. Each permission is described in
-[`data-model.md`](../specs/018-ai-platform-upgrade/data-model.md).
+deployment's owner has every permission. The route-to-permission mapping is in
+`server/src/custom/ai-platform/permissions.ts`.

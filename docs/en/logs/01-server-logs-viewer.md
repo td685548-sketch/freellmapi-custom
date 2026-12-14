@@ -109,7 +109,7 @@ handed ids it has already seen.
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `SERVER_LOGS_RETENTION_DAYS` | `7` | Rows older than this many days are deleted by a daily maintenance job (see `server/src/jobs/prune-logs.ts`). |
+| `SERVER_LOGS_RETENTION_DAYS` | `7` | Rows older than this many days are deleted by a daily maintenance job (see `server/src/services/request-retention.ts`). |
 | `SERVER_LOGS_MAX_ROWS` | `50000` | Hard cap on the `server_logs` table. When exceeded, oldest rows are deleted on the next insert. |
 
 Both are read at server boot; changing them requires a restart.

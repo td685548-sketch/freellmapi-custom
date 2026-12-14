@@ -54,7 +54,7 @@
 
 **Symptom:** Dashboard checker shows `latest > running` but `Squirrel.Mac` refuses, or DMG auto-update fails.
 
-**Cause:** `Squirrel.Mac` verifies code signature. An unsigned local `npm run dist` without certs produces an app but no valid update feed (`desktop/02-logging-and-updates.md`). DMG needs re-stamp via `refresh-mac-update-metadata.mjs` after `Apple stapler`.
+**Cause:** `Squirrel.Mac` verifies code signature. An unsigned local `npm run dist` without certs produces an app but no valid update feed ([02-logging-and-updates.md](../desktop/02-logging-and-updates.md)). DMG needs re-stamp via `desktop/scripts/refresh-mac-update-metadata.mjs` after `Apple stapler`.
 
 **Fix:** Download the signed release from GitHub Releases, or sign with `CSC_*` / `APPLE_ID`.
 

@@ -98,8 +98,15 @@ export function chunkMarkdown(file: string, raw: string): DocsKbChunk[] {
   return chunks;
 }
 
+export function listDocsKbFiles(): string[] {
+  return [
+    ...listMarkdown(path.join(DOCS_DIR, 'en')).map((f) => `en/${f}`),
+    ...TOP_LEVEL.filter((f) => fs.existsSync(path.join(DOCS_DIR, f))),
+  ];
+}
+
 export function collectDocsKb(): DocsKbChunk[] {
-  const files = [...listMarkdown(path.join(DOCS_DIR, 'en')).map((f) => `en/${f}`), ...TOP_LEVEL.filter((f) => fs.existsSync(path.join(DOCS_DIR, f)))];
+  const files = listDocsKbFiles();
   const all: DocsKbChunk[] = [];
   for (const file of files) {
     all.push(...chunkMarkdown(file, fs.readFileSync(path.join(DOCS_DIR, file), 'utf8')));

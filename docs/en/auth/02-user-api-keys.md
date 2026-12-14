@@ -43,7 +43,7 @@ There is no endpoint that lists or revokes *another* user's keys, and no un-revo
 
 | Surface | Route | User key |
 |---|---|---|
-| `/v1/chat/completions`, `/v1/completions`, `/v1/embeddings`, images / video / audio | [server/src/routes/proxy.ts:71](../../../server/src/routes/proxy.ts#L71) | ✅ |
+| `/v1/chat/completions`, `/v1/completions`, `/v1/embeddings`, images / video / audio | [server/src/routes/chat-completions.ts:1745](../../../server/src/routes/chat-completions.ts#L1745) | ✅ |
 | `/v1/responses` (Codex CLI) | [server/src/routes/responses.ts:692](../../../server/src/routes/responses.ts#L692) | ✅ |
 | `/v1/messages` (Claude Code, Anthropic SDKs) | [server/src/routes/anthropic.ts:215](../../../server/src/routes/anthropic.ts#L215) | ✅ |
 | `/v1beta` (Gemini CLI) | [server/src/routes/gemini.ts:58](../../../server/src/routes/gemini.ts#L58) | ✅ |
@@ -92,4 +92,4 @@ Every authenticated inference request with a user key runs `SELECT` on `key_hash
 
 ## Verification
 
-[`server/src/__tests__/services/user-keys-and-invites.test.ts`](../../../server/src/__tests__/services/user-keys-and-invites.test.ts) covers mint → `validateUserApiKey` → `resolveAuth` (`kind: 'user'`) → revoke → `null`, and the ownership scoping. The persistence half (key still valid after reconnecting to a hosted database) is exercised by [`server/src/scripts/turso-smoke.ts`](../../../server/src/scripts/turso-smoke.ts) against a disposable Turso database.
+`server/src/__tests__/custom/surface.test.ts` covers the happy path end to end: invite registration mints the first key, it authenticates `/v1/chat/completions`, `/api/user/keys` lists it, `DELETE` revokes it, and the same key then answers `401 invalid_api_key`. The ownership scoping and the disposable-Turso persistence check lost their focused suites in the custom test cleanup (`e02a6326`), so `server/src/services/user-keys.ts` is the source of truth for those.
