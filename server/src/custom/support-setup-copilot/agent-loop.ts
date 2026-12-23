@@ -316,12 +316,41 @@ export async function runCopilotAgentLoop(
         JSON.stringify(stepResults),
     });
 
-    // Budget exhausted mid-step: stop instead of calling the LLM again.
+    // Budget exhausted mid-step: if a step remains, run one final tool-less
+    // synthesis turn so the caller gets an answer grounded in the tool results
+    // we just collected instead of the intermediate "let me check..." reply.
     if (toolCallsMade >= MAX_TOOL_CALLS_PER_TURN) {
+      let finalOutput = lastOutput;
+      let finalModelUsed = modelUsed;
+      let stepsTaken = step + 1;
+      if (step + 1 < MAX_LOOP_STEPS) {
+        const synthesis = await llmCall({
+          user,
+          messages: loopMessages,
+          locale,
+          targetMode,
+          currentPath,
+          diagnostic,
+          extracted,
+          canCreateTenant,
+          canEditSteps: effectiveCanEdit,
+          gatewayLoopback,
+          agentContext,
+          toolSchemas: [],
+          ...(extraInstructions ? { extraInstructions } : {}),
+          fetchImpl,
+          timeoutMs,
+        });
+        if (synthesis) {
+          finalModelUsed = synthesis.modelUsed;
+          finalOutput = { ...synthesis.output, toolCalls: undefined };
+          stepsTaken = step + 2;
+        }
+      }
       return finishTurn({
-        output: lastOutput,
-        modelUsed,
-        stepsTaken: step + 1,
+        output: finalOutput,
+        modelUsed: finalModelUsed,
+        stepsTaken,
         toolCallsMade,
         records,
         deniedToolIds,

@@ -1597,8 +1597,8 @@ async function runHumanLikeLlmCoachCore(
           i === 0 &&
           (upstream.status === 400 ||
             upstream.status === 404 ||
-            upstream.status === 503 ||
-            upstream.status === 429)
+            upstream.status === 429 ||
+            upstream.status >= 500)
         ) {
           continue;
         }
