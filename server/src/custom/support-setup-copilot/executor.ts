@@ -16,6 +16,7 @@ import {
 } from '@freellmapi/shared/support-setup-copilot.js';
 import type { Permission } from '@freellmapi/shared/user-access.js';
 import type { SessionUser } from '../../services/auth.js';
+import { getDb } from '../../db/index.js';
 import { setUserPermissions } from '../../services/users.js';
 import {
   assertTenantPermission,
@@ -230,39 +231,60 @@ export async function applySupportSetupProposal(params: {
       previousPermissions: string[];
       newPermissions: string[];
     }> = [];
-    for (const grant of freshGrants) {
-      try {
-        if (grant.scope === 'global') {
-          setUserPermissions(
-            grant.targetUserId,
-            grant.newPermissions as Permission[],
-            user.userId,
-          );
-        } else if (grant.action === 'revoke' && grant.newPermissions.length === 0) {
-          removeTenantMember({
-            tenantId: grant.tenantId!,
-            targetUserId: grant.targetUserId,
-            actor: user,
-          });
-        } else if (grant.action === 'grant' && grant.rolePreset) {
-          upsertTenantMemberByTenantAdmin({
-            tenantId: grant.tenantId!,
-            userId: grant.targetUserId,
-            rolePreset: grant.rolePreset,
-            actor: user,
-          });
-        } else {
-          upsertTenantMemberByTenantAdmin({
-            tenantId: grant.tenantId!,
-            userId: grant.targetUserId,
-            permissions: grant.newPermissions,
-            actor: user,
-          });
+    const commitGrants = getDb().transaction(() => {
+      for (const grant of freshGrants) {
+        try {
+          if (grant.scope === 'global') {
+            setUserPermissions(
+              grant.targetUserId,
+              grant.newPermissions as Permission[],
+              user.userId,
+            );
+          } else if (grant.action === 'revoke' && grant.newPermissions.length === 0) {
+            removeTenantMember({
+              tenantId: grant.tenantId!,
+              targetUserId: grant.targetUserId,
+              actor: user,
+            });
+          } else if (grant.action === 'grant' && grant.rolePreset) {
+            upsertTenantMemberByTenantAdmin({
+              tenantId: grant.tenantId!,
+              userId: grant.targetUserId,
+              rolePreset: grant.rolePreset,
+              actor: user,
+            });
+          } else {
+            upsertTenantMemberByTenantAdmin({
+              tenantId: grant.tenantId!,
+              userId: grant.targetUserId,
+              permissions: grant.newPermissions,
+              actor: user,
+            });
+          }
+        } catch (err) {
+          throw mapGrantStoreError(err);
         }
-      } catch (err) {
-        throw mapGrantStoreError(err);
+
+        appliedGrants.push({
+          targetEmail: grant.targetEmail,
+          scope: grant.scope,
+          action: grant.action,
+          previousPermissions: grant.previousPermissions,
+          newPermissions: grant.newPermissions,
+        });
       }
 
+      return markSetupProposalApplied(
+        proposal.id,
+        user.userId,
+        proposal.tenantId,
+        { ...proposal, permissionGrants: freshGrants },
+        { appliedGrants },
+      );
+    });
+    const savedProposal = commitGrants();
+
+    for (const grant of freshGrants) {
       appendSupportAuditLog({
         tenantId: grant.scope === 'tenant' ? String(grant.tenantId) : 'system',
         action: `support.setup_copilot.permission_${grant.action}_apply`,
@@ -284,22 +306,7 @@ export async function applySupportSetupProposal(params: {
           via: 'copilot',
         },
       });
-      appliedGrants.push({
-        targetEmail: grant.targetEmail,
-        scope: grant.scope,
-        action: grant.action,
-        previousPermissions: grant.previousPermissions,
-        newPermissions: grant.newPermissions,
-      });
     }
-
-    const savedProposal = markSetupProposalApplied(
-      proposal.id,
-      user.userId,
-      proposal.tenantId,
-      { ...proposal, permissionGrants: freshGrants },
-      { appliedGrants },
-    );
     return {
       ok: true,
       proposalId: savedProposal.id,

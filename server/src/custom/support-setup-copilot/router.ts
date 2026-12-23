@@ -597,7 +597,8 @@ supportSetupCopilotRouter.post('/chat', copilotChatStream, async (req: Request, 
     // tenant's own evidence (turns, guardrail/output events, routes, policy),
     // not from the caller's personal API usage. Explicit tenant wording wins;
     // a bare "why error" only counts when a tenant Target is actually selected.
-    {
+    // Never hijack the System-wide target (`targetMode === 'system'`).
+    if (targetMode !== 'system') {
       const tenantTargetSelected = targetMode === 'update_tenant' && scopedEntry !== null;
       const doctorEntry = scopedEntry ?? (targetMode === 'create_tenant' ? null : scope.tenants[0] ?? null);
       if (
